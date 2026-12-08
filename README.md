@@ -1,55 +1,76 @@
-# Letters Left Unsent - Vercel version
+# Letters Left Unsent
 
-Runs on Vercel (free Hobby plan) with a free Neon Postgres database and Brevo for email.
-Your original project is untouched; this is a separate copy.
+A quiet corner of the internet for the words we never got to say. **Letters Left Unsent** lets people write and release anonymous letters—apologies, confessions, goodbyes, or unspoken thoughts—into a shared public wall, giving closure to feelings meant for someone else without ever needing to hit send.
 
-## Layout
-- `main.py`  the FastAPI app (Vercel finds it automatically)      - `public/`  the website (served by Vercel's CDN)
-- `database.py`, `auth.py`, `ratelimit.py`, `mailer.py`, `ml_filter.py`  backend modules
-- `build.py` downloads the two ONNX models at deploy time (see `pyproject.toml`)
-- `check_setup.py` run it locally before deploying;  `test_filter.py` try the filter on sample letters
+Built with FastAPI and deployed on Vercel, it uses Neon Postgres for persistence, Brevo for email verification, and ONNX models for automated content moderation.
 
-## Setup, in order
-1. **Neon** (neon.tech, free, no card): create a project in the **Singapore** region (the closest to India). Copy the *pooled* connection string
-   (host contains `-pooler`). It looks like `postgresql://user:pass@ep-...-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
-2. **Brevo** (brevo.com, free: 300 emails/day, no card): create an account, add and verify a sender address (Senders), then create an API key
-   (SMTP & API -> API keys).
-3. **Settings file:** `copy .env.example .env`, then `notepad .env` and fill in the values (Notepad must save it as `.env`, not `.env.txt`).
-   The app reads it on every start, so it always uses the same database.
-   **Try it locally** (Command Prompt, from this folder, using `python -m` for everything):
+---
+
+## Tech Stack
+
+* **Backend:** FastAPI (Python)
+* **Frontend:** Static HTML/CSS/JS (served via Vercel CDN)
+* **Database:** PostgreSQL (Neon)
+* **Email:** Brevo API
+* **ML Filtering:** ONNX Runtime (Zero-shot classification)
+
+---
+
+## Project Structure
+
+```text
+├── public/            # Frontend assets served by Vercel's CDN
+├── main.py            # FastAPI entry point (auto-detected by Vercel)
+├── database.py        # Database connection and queries
+├── auth.py            # User authentication and verification
+├── ratelimit.py       # Request rate limiting
+├── mailer.py          # Brevo email integration
+├── ml_filter.py       # ONNX content moderation logic
+├── build.py           # Downloads ONNX models at deploy time (configured in pyproject.toml)
+├── check_setup.py     # Pre-deployment environment verification script
+└── test_filter.py     # CLI utility to test the ML filter on sample text
+```
+
+---
+
+## Local Development
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/your-username/your-repo-name.git
+   cd your-repo-name
    ```
-   python -m venv .venv
-   .venv\Scripts\activate
+
+2. **Configure environment settings:**
+   ```bash
+   cp .env.example .env
+   ```
+   Fill in your credentials inside `.env`.
+
+3. **Create and activate a virtual environment:**
+   * **Windows (Command Prompt):**
+     ```cmd
+     python -m venv .venv
+     .venv\Scripts\activate
+     ```
+   * **macOS / Linux:**
+     ```bash
+     python3 -m venv .venv
+     source .venv/bin/activate
+     ```
+
+4. **Install dependencies:**
+   ```bash
    python -m pip install -r requirements-dev.txt
-   python check_setup.py
-   python -m uvicorn main:app
    ```
-   Open http://127.0.0.1:8000 and test sign-up, the email link, writing a letter.
-4. **Deploy.** Either (a) push this folder to a GitHub repository and import it at vercel.com/new, or (b) install Node.js, run
-   `npm install -g vercel`, then `vercel` and `vercel --prod` from this folder.
-   Do NOT set a Build Command in Vercel's settings (that would override `build.py`).
-5. In the Vercel project: **Settings -> Environment Variables**, add `DATABASE_URL`, `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`
-   and `BASE_URL` (your site address, e.g. `https://your-project.vercel.app`). Then redeploy so they take effect.
-6. Visit your site, sign up, confirm the email, write a letter.
 
-## Notes
-- No persistent disk on Vercel: everything lives in Neon. Your old local `letters.db` is not copied over.
-- Cold starts: the first request after a quiet spell loads both models (a few seconds).
-- Emails not arriving? Check Brevo's logs, your spam folder, and that MAIL_FROM is a verified sender.
-- Vercel's free Hobby plan is meant for personal, non-commercial use.
+5. **Verify configuration:**
+   ```bash
+   python check_setup.py
+   ```
 
-## Brevo and IP addresses
-Brevo blocks API calls from IP addresses you haven't approved and emails you to authorise each new one.
-Your home IP can change, and Vercel's outgoing IPs are not fixed, so before deploying turn the blocking off for API keys:
-Brevo > Settings > Security > Authorised IPs > deactivate blocking. Keep the API key secret; regenerate it if it ever leaks.
-
-## If the wall or drawer looks empty
-Open http://127.0.0.1:8000/api/health - it says `postgres` or `sqlite`. If that isn't what you expect, your settings
-weren't loaded (check `.env`). The server window also prints `[db] using ...` when it starts.
-
-## If Vercel says the bundle is too big (LAMBDA_SIZE_EXCEEDED)
-The standard limit is about 225-250 MB. This project ships ~125 MB of models plus the packages. To see what is taking the space, add the
-environment variable `VERCEL_ANALYZE_BUILD_OUTPUT=1` in Vercel, redeploy, and read the build log.
-The topic model is the small `xtremedistil` one for this reason (it is less accurate than `deberta-v3-xsmall`; run `python test_filter.py`
-to check it on your own sample letters and adjust TOPIC_THRESHOLD). If your Vercel project offers "large functions"
-(Project Settings), you can switch back to the bigger model by setting `ZS_REPO=MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33`.
+6. **Start the development server:**
+   ```bash
+   python -m uvicorn main:app --reload
+   ```
+   The app will be available at `http://127.0.0.1:8000`.
